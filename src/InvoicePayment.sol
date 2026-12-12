@@ -3,12 +3,9 @@ pragma solidity ^0.8.36;
 import {Invoice, InvoiceStatus} from "./InvoiceTypes.sol";
 
 interface IInvoiceRegistry {
-    function getInvoice(uint invoiceId)
-        external
-        view
-        returns (Invoice memory);
+    function getInvoice(uint256 invoiceId) external view returns (Invoice memory);
 
-    function markAsPaid(uint invoiceId) external;
+    function markAsPaid(uint256 invoiceId) external;
 }
 
 interface IPullPayment {
@@ -16,7 +13,7 @@ interface IPullPayment {
 }
 
 contract InvoicePayment {
-    mapping(address => uint) public deposits;
+    mapping(address => uint256) public deposits;
 
     IInvoiceRegistry public invoiceRegistry;
     IPullPayment public pullPayment;
@@ -26,7 +23,7 @@ contract InvoicePayment {
         pullPayment = IPullPayment(pullPaymentAddress);
     }
 
-    function payInvoice(uint invoiceId) external payable {
+    function payInvoice(uint256 invoiceId) external payable {
         Invoice memory invoice = invoiceRegistry.getInvoice(invoiceId);
 
         require(msg.sender == invoice.customer, "Wrong customer.");
@@ -37,10 +34,7 @@ contract InvoicePayment {
         pullPayment.deposit{value: invoice.amount}(invoice.supplier);
     }
 
-    function getPaymentStatus(uint invoiceId)
-        external
-        view
-        returns (bool) {
+    function getPaymentStatus(uint256 invoiceId) external view returns (bool) {
         Invoice memory invoice = invoiceRegistry.getInvoice(invoiceId);
         return invoice.status == InvoiceStatus.Paid;
     }

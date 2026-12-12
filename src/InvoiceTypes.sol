@@ -11,7 +11,7 @@ enum InvoiceStatus {
 struct Invoice {
     address supplier;
     address customer;
-    uint amount;
-    uint dueDate;
+    uint256 amount;
+    uint256 dueDate;
     InvoiceStatus status;
 }

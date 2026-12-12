@@ -5,34 +5,22 @@ import "lib/openzeppelin-contracts/contracts/utils/ReentrancyGuard.sol";
 import "lib/openzeppelin-contracts/contracts/access/Ownable.sol";
 
 contract PullPayment is Ownable, ReentrancyGuard {
-
-    mapping(address => uint) public pendingPayments;
+    mapping(address => uint256) public pendingPayments;
 
     address public paymentContract;
 
-    event PaymentDeposited(
-        address indexed supplier,
-        uint amount
-    );
+    event PaymentDeposited(address indexed supplier, uint256 amount);
 
-    event PaymentWithdrawn(
-        address indexed supplier,
-        uint amount
-    );
+    event PaymentWithdrawn(address indexed supplier, uint256 amount);
 
     constructor() Ownable(msg.sender) {}
 
     modifier onlyPaymentContract() {
-        require(
-            msg.sender == paymentContract,
-            "Unauthorized"
-        );
+        require(msg.sender == paymentContract, "Unauthorized");
         _;
     }
 
-    function setPaymentContract(
-        address _paymentContract
-    ) external onlyOwner {
+    function setPaymentContract(address _paymentContract) external onlyOwner {
         paymentContract = _paymentContract;
     }
 
@@ -43,22 +31,20 @@ contract PullPayment is Ownable, ReentrancyGuard {
     }
 
     function withdraw() external nonReentrant {
-        uint amount = pendingPayments[msg.sender];
+        uint256 amount = pendingPayments[msg.sender];
 
         require(amount > 0, "No funds available");
 
         pendingPayments[msg.sender] = 0;
 
-        (bool success, ) = payable(msg.sender).call{
-            value: amount
-        }("");
+        (bool success,) = payable(msg.sender).call{value: amount}("");
 
         require(success, "Transfer failed");
 
         emit PaymentWithdrawn(msg.sender, amount);
     }
 
-    function getPendingPayment(address supplier) external view returns (uint) {
+    function getPendingPayment(address supplier) external view returns (uint256) {
         return pendingPayments[supplier];
     }
 }
