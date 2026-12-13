@@ -17,10 +17,7 @@ contract DeployAll is Script {
 
         InvoiceRegistry ir = new InvoiceRegistry();
         PullPayment pp = new PullPayment();
-        InvoicePayment ip = new InvoicePayment(
-            address(ir),
-            address(pp)
-        );
+        InvoicePayment ip = new InvoicePayment(address(ir), address(pp));
 
         pp.setPaymentContract(address(ip));
 
@@ -54,8 +51,7 @@ contract DeployAll is Script {
         );
 
         vm.writeFile(
-            string.concat(FRONTEND_DIR, "PullPayment.json"),
-            vm.readFile("out/PullPayment.sol/PullPayment.json")
+            string.concat(FRONTEND_DIR, "PullPayment.json"), vm.readFile("out/PullPayment.sol/PullPayment.json")
         );
 
         vm.writeFile(
