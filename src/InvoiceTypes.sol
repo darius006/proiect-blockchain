@@ -13,5 +13,6 @@ struct Invoice {
     address customer;
     uint256 amount;
     uint256 dueDate;
+    uint256 lateFee;
     InvoiceStatus status;
 }

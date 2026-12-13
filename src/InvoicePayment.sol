@@ -6,6 +6,8 @@ interface IInvoiceRegistry {
     function getInvoice(uint256 invoiceId) external view returns (Invoice memory);
 
     function markAsPaid(uint256 invoiceId) external;
+
+    function fullPrice(uint256 invoiceId) external view returns (uint256);
 }
 
 interface IPullPayment {
@@ -13,10 +15,12 @@ interface IPullPayment {
 }
 
 contract InvoicePayment {
-    mapping(address => uint256) public deposits;
-
     IInvoiceRegistry public invoiceRegistry;
     IPullPayment public pullPayment;
+
+    error WrongCustomer(address expected, address actual);
+    error AlreadyPaid();
+    error WrongAmount(uint256 expected, uint256 actual);
 
     constructor(address registryAddress, address pullPaymentAddress) {
         invoiceRegistry = IInvoiceRegistry(registryAddress);
@@ -25,13 +29,14 @@ contract InvoicePayment {
 
     function payInvoice(uint256 invoiceId) external payable {
         Invoice memory invoice = invoiceRegistry.getInvoice(invoiceId);
+        uint256 price = invoiceRegistry.fullPrice(invoiceId);
 
-        require(msg.sender == invoice.customer, "Wrong customer.");
-        require(!(invoice.status == InvoiceStatus.Paid), "Invoice already paid.");
-        require(msg.value == invoice.amount, "Incorrect amount.");
+        require(msg.sender == invoice.customer, WrongCustomer(invoice.customer, msg.sender));
+        require(!(invoice.status == InvoiceStatus.Paid), AlreadyPaid());
+        require(msg.value != price, WrongAmount(price, msg.value));
 
         invoiceRegistry.markAsPaid(invoiceId);
-        pullPayment.deposit{value: invoice.amount}(invoice.supplier);
+        pullPayment.deposit{value: price}(invoice.supplier);
     }
 
     function getPaymentStatus(uint256 invoiceId) external view returns (bool) {
