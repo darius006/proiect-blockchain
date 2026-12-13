@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.36;
 
-import "contracts/lib/openzeppelin-contracts/contracts/utils/ReentrancyGuard.sol";
-import "contracts/lib/openzeppelin-contracts/contracts/access/Ownable.sol";
+import "../lib/openzeppelin-contracts/contracts/utils/ReentrancyGuard.sol";
+import "../lib/openzeppelin-contracts/contracts/access/Ownable.sol";
 
 contract PullPayment is Ownable, ReentrancyGuard {
     mapping(address => uint256) public pendingPayments;
