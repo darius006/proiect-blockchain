@@ -31,7 +31,6 @@ contract DeployAll is Script {
         console.log("InvoicePayment deployed to:", address(ip));
         console.log("SubscriptionRegistry deployed to:", address(sr));
 
-
         // verificam daca am folosit --broadcast la rularea scriptului
         if (vm.isContext(VmSafe.ForgeContext.ScriptBroadcast)) {
             _exportToFrontend(ir, pp, ip, sr, deployer);
@@ -41,9 +40,9 @@ contract DeployAll is Script {
     }
 
     function _exportToFrontend(
-        InvoiceRegistry ir, 
-        PullPayment pp, 
-        InvoicePayment ip, 
+        InvoiceRegistry ir,
+        PullPayment pp,
+        InvoicePayment ip,
         SubscriptionRegistry sr,
         address deployer
     ) internal {
@@ -72,7 +71,6 @@ contract DeployAll is Script {
             string.concat(FRONTEND_DIR, "SubscriptionRegistry.json"),
             vm.readFile("out/SubscriptionRegistry.sol/SubscriptionRegistry.json")
         );
-
 
         console.log("ABI and address exported to", FRONTEND_DIR);
     }
