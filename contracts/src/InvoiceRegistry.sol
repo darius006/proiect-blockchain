@@ -4,7 +4,7 @@ import {Invoice, InvoiceStatus} from "./InvoiceTypes.sol";
 
 contract InvoiceRegistry {
     mapping(uint256 => Invoice) public invoices;
-    uint256 public nextInvoiceId;
+    uint256 public nextInvoiceId = 1;
 
     event InvoiceCreated(uint256 indexed invoiceId, address indexed supplier, address indexed customer);
     event InvoiceCancelled(uint256 indexed invoiceId);
