@@ -22,6 +22,9 @@ contract DeployAll is Script {
         SubscriptionRegistry sr = new SubscriptionRegistry();
 
         pp.setPaymentContract(address(ip));
+        ir.setPaymentContract(address(ip));
+        sr.setInvoiceRegistry(address(ir));
+        ir.setSubscriptionRegistry(address(sr));
 
         vm.stopBroadcast();
 

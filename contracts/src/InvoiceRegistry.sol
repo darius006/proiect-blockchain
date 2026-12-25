@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.36;
 import {Invoice, InvoiceStatus} from "./InvoiceTypes.sol";
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 
-contract InvoiceRegistry {
+contract InvoiceRegistry is Ownable {
+    constructor() Ownable(msg.sender) {}
+
     mapping(uint256 => Invoice) public invoices;
     uint256 public nextInvoiceId = 1;
 
@@ -10,11 +13,40 @@ contract InvoiceRegistry {
     event InvoiceCancelled(uint256 indexed invoiceId);
     event InvoicePaid(uint256 indexed invoiceId);
 
-    function createInvoice(address customer, uint256 amount, uint256 dueDate, uint256 lateFee) external {
+    address paymentContract;
+    address subscriptionRegistry;
+
+    modifier onlySupplier(uint256 invoiceId) {
+        require(msg.sender == invoices[invoiceId].supplier, "Only supplier!");
+        _;
+    }
+
+    modifier onlyPaymentContract() {
+        require(msg.sender == paymentContract, "Only payment contract!");
+        _;
+    }
+
+    modifier onlySubscriptionRegistry() {
+        require(msg.sender == subscriptionRegistry, "Only subscription registry!");
+        _;
+    }
+
+    function setPaymentContract(address _paymentContract) external onlyOwner {
+        paymentContract = _paymentContract;
+    }
+
+    function setSubscriptionRegistry(address _subscriptionRegistry) external onlyOwner {
+        subscriptionRegistry = _subscriptionRegistry;
+    }
+
+    function createInvoice(address supplier, address customer, uint256 amount, uint256 dueDate, uint256 lateFee)
+        external
+        onlySubscriptionRegistry
+    {
         uint256 invoiceId = nextInvoiceId++;
 
         invoices[invoiceId] = Invoice({
-            supplier: msg.sender,
+            supplier: supplier,
             customer: customer,
             amount: amount,
             dueDate: dueDate,
@@ -22,10 +54,10 @@ contract InvoiceRegistry {
             status: InvoiceStatus.Created
         });
 
-        emit InvoiceCreated(invoiceId, msg.sender, customer);
+        emit InvoiceCreated(invoiceId, supplier, customer);
     }
 
-    function cancelInvoice(uint256 invoiceId) external {
+    function cancelInvoice(uint256 invoiceId) external onlySupplier(invoiceId) {
         invoices[invoiceId].status = InvoiceStatus.Cancelled;
 
         emit InvoiceCancelled(invoiceId);
@@ -35,7 +67,7 @@ contract InvoiceRegistry {
         return invoices[invoiceId];
     }
 
-    function markInvoiceAsPaid(uint256 invoiceId) external {
+    function markInvoiceAsPaid(uint256 invoiceId) external onlyPaymentContract {
         invoices[invoiceId].status = InvoiceStatus.Paid;
     }
 

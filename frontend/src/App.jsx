@@ -1,23 +1,23 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { Routes, Route } from "react-router-dom";
 
 import Layout from "./components/Layout";
 import Dashboard from "./pages/Dashboard";
-import MyInvoices from "./pages/MyInvoices";
+import Plans from "./pages/Plans";
 import ReceivedInvoices from "./pages/ReceivedInvoices";
 import Withdrawals from "./pages/Withdrawals";
+import AccountSubscriptions from "./pages/AccountSubscriptions";
 
 function App() {
     return (
-        <BrowserRouter>
-            <Routes>
-                <Route element={<Layout />}>
-                    <Route path="/" element={<Dashboard />} />
-                    <Route path="/invoices" element={<MyInvoices />} />
-                    <Route path="/received" element={<ReceivedInvoices />} />
-                    <Route path="/withdrawals" element={<Withdrawals />} />
-                </Route>
-            </Routes>
-        </BrowserRouter>
+        <Routes>
+            <Route element={<Layout />}>
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/my-plans" element={<Plans />} />
+                <Route path="/received" element={<ReceivedInvoices />} />
+                <Route path="/withdrawals" element={<Withdrawals />} />
+                <Route path="/account/:address" element={<AccountSubscriptions />} />
+            </Route>
+        </Routes>
     );
 }
 

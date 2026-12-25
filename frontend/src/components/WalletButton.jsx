@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import {
     connectWalletMetamask,
     setupMetaMaskListeners
-} from "../utils/contracts";
+} from "../utils/EthersUtils";
 
 const WalletContext = createContext(null);
 

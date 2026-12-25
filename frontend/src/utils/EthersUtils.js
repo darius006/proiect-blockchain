@@ -57,6 +57,26 @@ const getProvider = () => {
     return browserProvider;
 };
 
+let readOnlyProvider = null;
+
+const getReadOnlyProvider = () => {
+    if (!readOnlyProvider) {
+        const rpcUrl =
+            deployedAddresses.rpcUrl ||
+            (Number(deployedAddresses.chainId) === 31337
+                ? "http://127.0.0.1:8545"
+                : null);
+
+        if (!rpcUrl) {
+            throw new Error("No read-only RPC URL configured.");
+        }
+
+        readOnlyProvider = new ethers.JsonRpcProvider(rpcUrl);
+    }
+
+    return readOnlyProvider;
+};
+
 // Without a signer, the contract can only be read (view functions, events).
 // With a signer, it can also send transactions.
 const getContract = (name, runner = getProvider()) => {
@@ -144,9 +164,21 @@ const setupMetaMaskListeners = (onAccountChanged, onNetworkChanged) => {
 
 // functii pentru a interactiona cu contractul SubscriptionRegistry
 
-const createSubscription = async () => {
-    
-}
+const createPlan = async (signer, amount, interval, lateFee) => {
+    const contract = getContract("SubscriptionRegistry", signer);
+
+    const intervalSec = interval * 24 * 3600;
+
+    const tx = await contract.createPlan(amount, intervalSec, lateFee);
+    return tx.wait();
+};
+
+const subscribeToPlan = async (signer, planId) => {
+    const contract = getContract("SubscriptionRegistry", signer);
+
+    const tx = await contract.subscribe(planId);
+    return tx.wait();
+};
 
 // exportam
 
@@ -160,10 +192,13 @@ export {
     INVOICE_PAYMENT_ADDRESS,
     PULL_PAYMENT_ADDRESS,
     SUBSCRIPTION_REGISTRY_ADDRESS,
+    getContract,
     getProvider,
     connectWalletMetamask,
     getSignerFor,
     setupMetaMaskListeners,
-    createInvoice
+    createPlan,
+    subscribeToPlan,
+    getReadOnlyProvider
 };
 
