@@ -42,11 +42,7 @@ contract SubscriptionRegistry is Ownable {
     event SubscriptionCancelled(bytes32 indexed subId);
     event PlanDeactivated(uint256 indexed planId);
 
-    function getSubscriptionId(uint256 planId, address customer)
-        public
-        pure
-        returns (bytes32)
-    {
+    function getSubscriptionId(uint256 planId, address customer) public pure returns (bytes32) {
         return keccak256(abi.encode(planId, customer));
     }
 
@@ -81,11 +77,8 @@ contract SubscriptionRegistry is Ownable {
     function subscribe(uint256 planId) external validPlan(planId) notSupplier(planId) {
         bytes32 subId = getSubscriptionId(planId, msg.sender);
 
-        require(
-            subscriptions[subId].id == bytes32(0) || !subscriptions[subId].active,
-            "Already subscribed"
-        );
-        
+        require(subscriptions[subId].id == bytes32(0) || !subscriptions[subId].active, "Already subscribed");
+
         uint256 nextBillingDate = block.timestamp + plans[planId].interval;
 
         subscriptions[subId] = CustomerSubscription({

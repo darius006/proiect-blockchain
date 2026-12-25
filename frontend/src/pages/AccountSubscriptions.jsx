@@ -3,11 +3,19 @@ import { useParams } from "react-router-dom";
 import { ethers } from "ethers";
 import {
     getContract,
-    getReadOnlyProvider
+    getReadOnlyProvider,
+    subscribeToPlan
 } from "../utils/EthersUtils";
+import { useWallet } from "../utils/WalletContext";
 
 export default function AccountSubscriptions() {
     const { address } = useParams();
+    const { wallet } = useWallet();
+
+    const [refreshKey, setRefreshKey] = useState(0);
+    const [subscribingPlanId, setSubscribingPlanId] = useState(null);
+    const [actionError, setActionError] = useState("");
+    const [actionSuccess, setActionSuccess] = useState("");
 
     const [plans, setPlans] = useState([]);
     const [subscriptions, setSubscriptions] = useState([]);
@@ -34,29 +42,31 @@ export default function AccountSubscriptions() {
                     provider
                 );
 
-                const [nextPlanId, nextSubId] = await Promise.all([
-                    registry.nextPlanId(),
-                    registry.nextSubId()
-                ]);
+                // fetch subscriptions
+                const subscriptionFilter =
+                    registry.filters.SubscriptionAdded(null, null);
+
+                const events = await registry.queryFilter(subscriptionFilter);
+
+                const subscriptionIds = [
+                    ...new Set(events.map(event => event.args[0]))
+                ];
+
+                const allSubscriptions = await Promise.all(
+                    subscriptionIds.map(id => registry.subscriptions(id))
+                );
+
+                // fetch plans
+                const nextPlanId = await registry.nextPlanId();
 
                 const planIds = Array.from(
                     { length: Number(nextPlanId) - 1 },
                     (_, i) => i + 1
                 );
 
-                const subIds = Array.from(
-                    { length: Number(nextSubId) - 1 },
-                    (_, i) => i + 1
+                const allPlans = await Promise.all(
+                    planIds.map(id => registry.plans(id))
                 );
-
-                const [allPlans, allSubscriptions] = await Promise.all([
-                    Promise.all(
-                        planIds.map(id => registry.plans(id))
-                    ),
-                    Promise.all(
-                        subIds.map(id => registry.subscriptions(id))
-                    )
-                ]);
 
                 const accountPlans = allPlans.filter(
                     plan => plan.supplier.toLowerCase() === account
@@ -66,6 +76,7 @@ export default function AccountSubscriptions() {
                     accountPlans.map(plan => plan.id.toString())
                 );
 
+                // abonamentele acestui cont
                 const accountSubscriptions = allSubscriptions.filter(
                     subscription =>
                         accountPlanIds.has(subscription.planId.toString())
@@ -91,7 +102,7 @@ export default function AccountSubscriptions() {
         return () => {
             cancelled = true;
         };
-    }, [address]);
+    }, [address, refreshKey]);
 
     if (loading) {
         return (
@@ -108,6 +119,47 @@ export default function AccountSubscriptions() {
             </div>
         );
     }
+
+    const handleSubscribe = async (plan) => {
+        if (!wallet?.account || !wallet?.signer) {
+            setActionError("Please connect your wallet first.");
+            return;
+        }
+
+        if (plan.supplier.toLowerCase() === wallet.account.toLowerCase()) {
+            setActionError("You cannot subscribe to your own plan.");
+            return;
+        }
+
+        const confirmed = window.confirm(
+            "Are you sure you want to subscribe to this plan?\n\n" +
+            "An invoice will be generated immediately after subscribing. " +
+            "You will need to pay that invoice separately."
+        );
+
+        if (!confirmed) return;
+
+        try {
+            setSubscribingPlanId(plan.id.toString());
+            setActionError("");
+            setActionSuccess("");
+
+            await subscribeToPlan(wallet.signer, plan.id);
+
+            setActionSuccess(
+                `Successfully subscribed to Plan #${plan.id.toString()}. An invoice has been generated.`
+            );
+
+            setRefreshKey(previous => previous + 1);
+        } catch (err) {
+            setActionError(
+                err.reason || err.shortMessage || err.message ||
+                "Subscription failed."
+            );
+        } finally {
+            setSubscribingPlanId(null);
+        }
+    };
 
     return (
         <div className="container mt-4">
@@ -130,6 +182,13 @@ export default function AccountSubscriptions() {
                     {plans.map(plan => {
                         const planCustomers = subscriptions.filter(
                             sub => sub.planId.toString() === plan.id.toString()
+                        );
+
+                        const alreadySubscribed = subscriptions.some(
+                            sub =>
+                                sub.planId.toString() === plan.id.toString() &&
+                                sub.customer.toLowerCase() === wallet?.account?.toLowerCase() &&
+                                sub.active
                         );
 
                         return (
@@ -176,6 +235,32 @@ export default function AccountSubscriptions() {
                                                 )
                                             }
                                         </p>
+
+
+                                        {plan.supplier.toLowerCase() !== wallet?.account?.toLowerCase() && (
+                                            <>
+                                                <hr />
+                                                <button
+                                                    className="btn btn-primary w-100"
+                                                    disabled={
+                                                        !wallet?.account ||
+                                                        !plan.active ||
+                                                        subscribingPlanId !== null ||
+                                                        alreadySubscribed
+
+                                                    }
+                                                    onClick={() => handleSubscribe(plan)}
+                                                >
+                                                    {subscribingPlanId === plan.id.toString()
+                                                        ? "Subscribing..."
+                                                        : !wallet?.account
+                                                            ? "Connect Wallet to Subscribe"
+                                                            : !plan.active
+                                                                ? "Plan Inactive"
+                                                                : "Subscribe"}
+                                                </button>
+                                            </>
+                                        )}
 
 
                                     </div>
