@@ -13,7 +13,7 @@ struct SubscriptionPlan {
 }
 
 struct CustomerSubscription {
-    uint256 id;
+    bytes32 id;
     uint256 planId;
     address customer;
     uint256 nextBillingDate;
@@ -29,7 +29,7 @@ contract SubscriptionRegistry is Ownable {
     constructor() Ownable(msg.sender) {}
 
     mapping(uint256 => SubscriptionPlan) public plans;
-    mapping(uint256 => CustomerSubscription) public subscriptions;
+    mapping(bytes32 => CustomerSubscription) public subscriptions;
 
     uint256 public nextPlanId = 1;
     uint256 public nextSubId = 1;
@@ -38,9 +38,28 @@ contract SubscriptionRegistry is Ownable {
     uint256 public invoiceDuePeriod = 7 days;
 
     event PlanCreated(uint256 indexed id, address indexed supplier);
-    event SubscriptionAdded(uint256 indexed subId, address indexed customer);
-    event SubscriptionCancelled(uint256 indexed subId);
+    event SubscriptionAdded(bytes32 indexed subId, address indexed customer);
+    event SubscriptionCancelled(bytes32 indexed subId);
     event PlanDeactivated(uint256 indexed planId);
+
+    function getSubscriptionId(uint256 planId, address customer)
+        public
+        pure
+        returns (bytes32)
+    {
+        return keccak256(abi.encode(planId, customer));
+    }
+
+    modifier validPlan(uint256 planId) {
+        require(plans[planId].id != 0, "Plan does not exist");
+        require(plans[planId].active, "Plan is inactive");
+        _;
+    }
+
+    modifier notSupplier(uint256 planId) {
+        require(msg.sender != plans[planId].supplier, "Cannot subscribe to your own plan");
+        _;
+    }
 
     function setInvoiceRegistry(address _invoiceRegistry) external onlyOwner {
         invoiceRegistry = IInvoiceRegistry(_invoiceRegistry);
@@ -59,12 +78,15 @@ contract SubscriptionRegistry is Ownable {
         emit PlanCreated(planId, msg.sender);
     }
 
-    function subscribe(uint256 planId) external {
-        require(plans[planId].id != 0, "Plan does not exist");
-        require(plans[planId].active, "Plan is inactive");
+    function subscribe(uint256 planId) external validPlan(planId) notSupplier(planId) {
+        bytes32 subId = getSubscriptionId(planId, msg.sender);
 
+        require(
+            subscriptions[subId].id == bytes32(0) || !subscriptions[subId].active,
+            "Already subscribed"
+        );
+        
         uint256 nextBillingDate = block.timestamp + plans[planId].interval;
-        uint256 subId = nextSubId++;
 
         subscriptions[subId] = CustomerSubscription({
             id: subId, planId: planId, customer: msg.sender, nextBillingDate: nextBillingDate, active: true
@@ -81,7 +103,7 @@ contract SubscriptionRegistry is Ownable {
         emit SubscriptionAdded(subId, msg.sender);
     }
 
-    function cancelSub(uint256 subId) external {
+    function cancelSub(bytes32 subId) external {
         require(subscriptions[subId].id != 0, "Subscription does not exist");
         require(subscriptions[subId].customer == msg.sender, "Not subscription owner");
         require(subscriptions[subId].active, "Already cancelled");
