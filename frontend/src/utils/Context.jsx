@@ -37,14 +37,22 @@ export const WalletProvider = ({ children }) => {
         setWallet(null);
         setError(null);
     };
+    
+    const [refreshData, setRefreshData] = useState(false);
+
+    const refresh = () => {
+        setRefreshData(prev => !prev);
+    };
 
     const value = useMemo(() => ({
         wallet,
         loading,
         error,
         connectWallet,
-        disconnectWallet
-    }), [wallet, loading, error]);
+        disconnectWallet,
+        refreshData,
+        refresh
+    }), [wallet, loading, error, refreshData]);
 
     return (
         <WalletContext.Provider value={value}>

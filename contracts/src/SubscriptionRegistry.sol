@@ -8,6 +8,7 @@ struct SubscriptionPlan {
     address supplier;
     uint256 amount;
     uint256 interval;
+    uint256 timeToPay;
     uint256 lateFee;
     bool active;
 }
@@ -34,13 +35,13 @@ contract SubscriptionRegistry is Ownable {
     uint256 public nextPlanId = 1;
     uint256 public nextSubId = 1;
 
-    IInvoiceRegistry invoiceRegistry;
-    uint256 public invoiceDuePeriod = 7 days;
+    IInvoiceRegistry public invoiceRegistry;
 
     event PlanCreated(uint256 indexed id, address indexed supplier);
     event SubscriptionAdded(bytes32 indexed subId, address indexed customer);
     event SubscriptionCancelled(bytes32 indexed subId);
-    event PlanDeactivated(uint256 indexed planId);
+    event PlanDeactivated(uint256 planId);
+    event PlanReactivated(uint256 planId);
 
     function getSubscriptionId(uint256 planId, address customer) public pure returns (bytes32) {
         return keccak256(abi.encode(planId, customer));
@@ -57,18 +58,36 @@ contract SubscriptionRegistry is Ownable {
         _;
     }
 
+    modifier onlySupplier(uint256 planId) {
+        require(msg.sender == plans[planId].supplier, "Unauthorized");
+        _;
+    }
+
+    modifier inactivePlan(uint256 planId) {
+        require(plans[planId].id != 0, "Plan does not exist");
+        require(!plans[planId].active, "Plan already active");
+        _;
+    }
+
     function setInvoiceRegistry(address _invoiceRegistry) external onlyOwner {
         invoiceRegistry = IInvoiceRegistry(_invoiceRegistry);
     }
 
-    function createPlan(uint256 amount, uint256 interval, uint256 lateFee) external {
+    function createPlan(uint256 amount, uint256 interval, uint256 timeToPay, uint256 lateFee) external {
         require(amount > 0, "Amount must be greater than zero");
         require(interval > 0, "Interval must be greater than zero");
+        require(timeToPay >= 24 * 3600, "Time to pay must be at least one day");
 
         uint256 planId = nextPlanId++;
 
         plans[planId] = SubscriptionPlan({
-            id: planId, supplier: msg.sender, amount: amount, interval: interval, lateFee: lateFee, active: true
+            id: planId,
+            supplier: msg.sender,
+            amount: amount,
+            interval: interval,
+            timeToPay: timeToPay,
+            lateFee: lateFee,
+            active: true
         });
 
         emit PlanCreated(planId, msg.sender);
@@ -89,7 +108,7 @@ contract SubscriptionRegistry is Ownable {
             plans[planId].supplier,
             msg.sender,
             plans[planId].amount,
-            block.timestamp + invoiceDuePeriod,
+            block.timestamp + plans[planId].timeToPay,
             plans[planId].lateFee
         );
 
@@ -106,14 +125,34 @@ contract SubscriptionRegistry is Ownable {
         emit SubscriptionCancelled(subId);
     }
 
-    // !! sterge doar planul, fara sa stearga abonamentele clientilor; trebuie sterse din aplicatie
-    function deactivatePlan(uint256 planId) external {
-        require(plans[planId].id != 0, "Plan does not exist");
-        require(plans[planId].supplier == msg.sender, "Not plan owner");
-        require(plans[planId].active, "Already removed");
-
+    // dezactiveaza planul, clientul nu va mai primi facturi dar va ramane abonamentul
+    function deactivatePlan(uint256 planId) external validPlan(planId) onlySupplier(planId) {
         plans[planId].active = false;
 
         emit PlanDeactivated(planId);
+    }
+
+    // reactiveaza planul
+    function activatePlan(uint256 planId) external inactivePlan(planId) onlySupplier(planId) {
+        plans[planId].active = true;
+
+        emit PlanReactivated(planId);
+    }
+
+    function generateInvoice(bytes32 subId) external {
+        CustomerSubscription storage sub = subscriptions[subId];
+
+        require(sub.active, "Subscription inactive");
+        require(block.timestamp >= sub.nextBillingDate, "Not due yet");
+
+        SubscriptionPlan storage plan = plans[sub.planId];
+
+        require(plan.active, "Plan inactive");
+
+        uint256 dueDate = block.timestamp + plan.timeToPay;
+
+        invoiceRegistry.createInvoice(plan.supplier, sub.customer, plan.amount, dueDate, plan.lateFee);
+
+        sub.nextBillingDate += plan.interval;
     }
 }

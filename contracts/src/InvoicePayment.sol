@@ -5,7 +5,7 @@ import {Invoice, InvoiceStatus} from "./InvoiceTypes.sol";
 interface IInvoiceRegistry {
     function getInvoice(uint256 invoiceId) external view returns (Invoice memory);
 
-    function markAsPaid(uint256 invoiceId) external;
+    function markInvoiceAsPaid(uint256 invoiceId) external;
 
     function fullPrice(uint256 invoiceId) external view returns (uint256);
 }
@@ -33,9 +33,9 @@ contract InvoicePayment {
 
         require(msg.sender == invoice.customer, WrongCustomer(invoice.customer, msg.sender));
         require(!(invoice.status == InvoiceStatus.Paid), AlreadyPaid());
-        require(msg.value != price, WrongAmount(price, msg.value));
+        require(msg.value == price, WrongAmount(price, msg.value));
 
-        invoiceRegistry.markAsPaid(invoiceId);
+        invoiceRegistry.markInvoiceAsPaid(invoiceId);
         pullPayment.deposit{value: price}(invoice.supplier);
     }
 

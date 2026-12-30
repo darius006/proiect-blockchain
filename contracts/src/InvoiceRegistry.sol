@@ -6,15 +6,15 @@ import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 contract InvoiceRegistry is Ownable {
     constructor() Ownable(msg.sender) {}
 
-    mapping(uint256 => Invoice) public invoices;
+    mapping(uint256 => Invoice) invoices;
     uint256 public nextInvoiceId = 1;
 
     event InvoiceCreated(uint256 indexed invoiceId, address indexed supplier, address indexed customer);
     event InvoiceCancelled(uint256 indexed invoiceId);
     event InvoicePaid(uint256 indexed invoiceId);
 
-    address paymentContract;
-    address subscriptionRegistry;
+    address public paymentContract;
+    address public subscriptionRegistry;
 
     modifier onlySupplier(uint256 invoiceId) {
         require(msg.sender == invoices[invoiceId].supplier, "Only supplier!");
@@ -26,8 +26,8 @@ contract InvoiceRegistry is Ownable {
         _;
     }
 
-    modifier onlySubscriptionRegistry() {
-        require(msg.sender == subscriptionRegistry, "Only subscription registry!");
+    modifier unpaid(uint256 invoiceId) {
+        require(invoices[invoiceId].status == InvoiceStatus.Created, "Invoice must be pending payment to be cancelled.");
         _;
     }
 
@@ -41,7 +41,6 @@ contract InvoiceRegistry is Ownable {
 
     function createInvoice(address supplier, address customer, uint256 amount, uint256 dueDate, uint256 lateFee)
         external
-        onlySubscriptionRegistry
     {
         uint256 invoiceId = nextInvoiceId++;
 
@@ -57,7 +56,7 @@ contract InvoiceRegistry is Ownable {
         emit InvoiceCreated(invoiceId, supplier, customer);
     }
 
-    function cancelInvoice(uint256 invoiceId) external onlySupplier(invoiceId) {
+    function cancelInvoice(uint256 invoiceId) external onlySupplier(invoiceId) unpaid(invoiceId) {
         invoices[invoiceId].status = InvoiceStatus.Cancelled;
 
         emit InvoiceCancelled(invoiceId);

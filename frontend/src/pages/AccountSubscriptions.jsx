@@ -3,19 +3,14 @@ import { useParams } from "react-router-dom";
 import { ethers } from "ethers";
 import {
     getContract,
-    getReadOnlyProvider,
-    subscribeToPlan
+    getReadOnlyProvider
 } from "../utils/EthersUtils";
-import { useWallet } from "../utils/WalletContext";
+import PlanCard from "../components/PlanCard";
 
 export default function AccountSubscriptions() {
     const { address } = useParams();
-    const { wallet } = useWallet();
 
     const [refreshKey, setRefreshKey] = useState(0);
-    const [subscribingPlanId, setSubscribingPlanId] = useState(null);
-    const [actionError, setActionError] = useState("");
-    const [actionSuccess, setActionSuccess] = useState("");
 
     const [plans, setPlans] = useState([]);
     const [subscriptions, setSubscriptions] = useState([]);
@@ -120,47 +115,6 @@ export default function AccountSubscriptions() {
         );
     }
 
-    const handleSubscribe = async (plan) => {
-        if (!wallet?.account || !wallet?.signer) {
-            setActionError("Please connect your wallet first.");
-            return;
-        }
-
-        if (plan.supplier.toLowerCase() === wallet.account.toLowerCase()) {
-            setActionError("You cannot subscribe to your own plan.");
-            return;
-        }
-
-        const confirmed = window.confirm(
-            "Are you sure you want to subscribe to this plan?\n\n" +
-            "An invoice will be generated immediately after subscribing. " +
-            "You will need to pay that invoice separately."
-        );
-
-        if (!confirmed) return;
-
-        try {
-            setSubscribingPlanId(plan.id.toString());
-            setActionError("");
-            setActionSuccess("");
-
-            await subscribeToPlan(wallet.signer, plan.id);
-
-            setActionSuccess(
-                `Successfully subscribed to Plan #${plan.id.toString()}. An invoice has been generated.`
-            );
-
-            setRefreshKey(previous => previous + 1);
-        } catch (err) {
-            setActionError(
-                err.reason || err.shortMessage || err.message ||
-                "Subscription failed."
-            );
-        } finally {
-            setSubscribingPlanId(null);
-        }
-    };
-
     return (
         <div className="container mt-4">
             <h2>Account Subscriptions</h2>
@@ -180,91 +134,16 @@ export default function AccountSubscriptions() {
             ) : (
                 <div className="row g-3">
                     {plans.map(plan => {
-                        const planCustomers = subscriptions.filter(
-                            sub => sub.planId.toString() === plan.id.toString()
-                        );
-
-                        const alreadySubscribed = subscriptions.some(
-                            sub =>
-                                sub.planId.toString() === plan.id.toString() &&
-                                sub.customer.toLowerCase() === wallet?.account?.toLowerCase() &&
-                                sub.active
-                        );
-
                         return (
                             <div className="col-md-6 col-lg-4" key={plan.id.toString()}>
-                                <div className="card h-100 shadow-sm">
-                                    <div className="card-body">
-                                        <div className="d-flex justify-content-between align-items-center mb-3">
-                                            <h5 className="card-title mb-0">
-                                                Plan #{plan.id.toString()}
-                                            </h5>
-
-                                            <span className={`badge ${
-                                                plan.active
-                                                    ? "bg-success"
-                                                    : "bg-secondary"
-                                            }`}>
-                                                {plan.active ? "Active" : "Inactive"}
-                                            </span>
-                                        </div>
-
-                                        <p>
-                                            <strong>Price:</strong>{" "}
-                                            {ethers.formatEther(plan.amount)} ETH
-                                        </p>
-
-                                        <p>
-                                            <strong>Billing interval:</strong>{" "}
-                                            {Number(plan.interval) / 86400} days
-                                        </p>
-
-                                        <p>
-                                            <strong>Late fee:</strong>{" "}
-                                            {plan.lateFee.toString()}%
-                                        </p>
-
-                                        <hr />
-
-                                        <p>
-                                            Customers: {
-                                                planCustomers.length === 0 ? (
-                                                        " No customers yet."
-                                                ) : (
-                                                    ` ${planCustomers.length}`
-                                                )
-                                            }
-                                        </p>
-
-
-                                        {plan.supplier.toLowerCase() !== wallet?.account?.toLowerCase() && (
-                                            <>
-                                                <hr />
-                                                <button
-                                                    className="btn btn-primary w-100"
-                                                    disabled={
-                                                        !wallet?.account ||
-                                                        !plan.active ||
-                                                        subscribingPlanId !== null ||
-                                                        alreadySubscribed
-
-                                                    }
-                                                    onClick={() => handleSubscribe(plan)}
-                                                >
-                                                    {subscribingPlanId === plan.id.toString()
-                                                        ? "Subscribing..."
-                                                        : !wallet?.account
-                                                            ? "Connect Wallet to Subscribe"
-                                                            : !plan.active
-                                                                ? "Plan Inactive"
-                                                                : "Subscribe"}
-                                                </button>
-                                            </>
+                                    <PlanCard
+                                        plan={plan}
+                                        subscriptions={subscriptions.filter(
+                                            sub => sub.planId.toString() === plan.id.toString()
                                         )}
-
-
-                                    </div>
-                                </div>
+                                        showCustomers={true}
+                                        onUpdate={() => setRefreshKey(prev => prev + 1)}
+                                    />
                             </div>
                         );
                     })}

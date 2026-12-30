@@ -1,8 +1,8 @@
 {
-  "InvoicePayment": "0xc3e53F4d16Ae77Db1c982e75a937B9f60FE63690",
-  "InvoiceRegistry": "0x67d269191c92Caf3cD7723F116c85e6E9bf55933",
-  "PullPayment": "0xE6E340D132b5f46d1e472DebcD681B2aBc16e57E",
-  "SubscriptionRegistry": "0x84eA74d481Ee0A5332c457a4d796187F6Ba67fEB",
+  "InvoicePayment": "0xd6e1afe5cA8D00A2EFC01B89997abE2De47fdfAf",
+  "InvoiceRegistry": "0x40918Ba7f132E0aCba2CE4de4c4baF9BD2D7D849",
+  "PullPayment": "0xF32D39ff9f6Aa7a7A64d7a4F00a54826Ef791a55",
+  "SubscriptionRegistry": "0x99dBE4AEa58E518C50a1c04aE9b48C9F6354612f",
   "chainId": 31337,
-  "fromBlock": 17
+  "fromBlock": 86
 }

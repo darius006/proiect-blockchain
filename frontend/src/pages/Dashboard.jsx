@@ -4,7 +4,7 @@ import { getContract } from "../utils/EthersUtils";
 import { ethers } from "ethers";
 
 export default function Dashboard() {
-    const { wallet, connectWallet, loading: walletLoading, error: walletError } = useWallet();
+    const { wallet, connectWallet, loading: walletLoading, error: walletError, refreshData, refresh } = useWallet();
 
     const [stats, setStats] = useState({
         plans: 0,
@@ -12,6 +12,8 @@ export default function Dashboard() {
         unpaidInvoices: 0,
         withdrawable: "0.0"
     });
+
+    const [balance, setBalance] = useState("0.0");
 
     const [loadingData, setLoadingData] = useState(false);
     const [dataError, setDataError] = useState(null);
@@ -24,6 +26,7 @@ export default function Dashboard() {
                 unpaidInvoices: 0,
                 withdrawable: "0.0"
             });
+            setBalance("0.0");
             return;
         }
 
@@ -53,14 +56,16 @@ export default function Dashboard() {
 
                 const [
                     nextPlanId,
-                    nextSubId,
                     nextInvoiceId,
-                    pendingPayments
+                    pendingPayments,
+                    subscriptionEvents
                 ] = await Promise.all([
                     subscriptionRegistry.nextPlanId(),
-                    subscriptionRegistry.nextSubId(),
                     invoiceRegistry.nextInvoiceId(),
-                    pullPayment.pendingPayments(wallet.account)
+                    pullPayment.pendingPayments(wallet.account),
+                    subscriptionRegistry.queryFilter(
+                        subscriptionRegistry.filters.SubscriptionAdded()
+                    )
                 ]);
 
                 const planIds = Array.from(
@@ -68,10 +73,7 @@ export default function Dashboard() {
                     (_, i) => i + 1
                 );
 
-                const subIds = Array.from(
-                    { length: Number(nextSubId) - 1 },
-                    (_, i) => i + 1
-                );
+                const subIds = [...new Set(subscriptionEvents.map(subEvent => subEvent.args[0]))]
 
                 const invoiceIds = Array.from(
                     { length: Number(nextInvoiceId) - 1 },
@@ -81,7 +83,7 @@ export default function Dashboard() {
                 const [plans, subscriptions, invoices] = await Promise.all([
                     Promise.all(planIds.map(id => subscriptionRegistry.plans(id))),
                     Promise.all(subIds.map(id => subscriptionRegistry.subscriptions(id))),
-                    Promise.all(invoiceIds.map(id => invoiceRegistry.invoices(id)))
+                    Promise.all(invoiceIds.map(id => invoiceRegistry.getInvoice(id)))
                 ]);
 
                 const myPlans = plans.filter(
@@ -110,6 +112,7 @@ export default function Dashboard() {
                             ethers.formatEther(pendingPayments)
                         ).toFixed(6)
                     });
+                    setBalance(wallet.balance);
                 }
             } catch (err) {
                 if (!cancelled) {
@@ -127,7 +130,7 @@ export default function Dashboard() {
         return () => {
             cancelled = true;
         };
-    }, [wallet?.account, wallet?.provider]);
+    }, [wallet?.account, wallet?.provider, refreshData]);
 
     const statCards = [
         {
@@ -253,7 +256,7 @@ export default function Dashboard() {
 
                         <div className="col-md-4 mb-3">
                             <p className="text-secondary mb-1">Wallet Balance</p>
-                            <strong>{wallet.balance} ETH</strong>
+                            <strong>{balance} ETH</strong>
                         </div>
 
                         <div className="col-md-4 mb-3">

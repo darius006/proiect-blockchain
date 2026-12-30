@@ -5,7 +5,6 @@ import InvoicePaymentArtifact from "../contracts/InvoicePayment.json";
 import PullPaymentArtifact from "../contracts/PullPayment.json";
 import SubscriptionRegistryArtifact from "../contracts/SubscriptionRegistry.json";
 import {ethers} from 'ethers';
-import {fromBlock} from '../contracts/addresses.json';
 
 const CONTRACTS = {
     InvoiceRegistry: {
@@ -37,10 +36,6 @@ const KNOWN_NETWORKS = {
     }
 };
 
-const registryInterface = new ethers.Interface(CONTRACTS.InvoiceRegistry.abi);
-const invPaymentInterface = new ethers.Interface(CONTRACTS.InvoicePayment.abi);
-const pullPaymentInterface = new ethers.Interface(CONTRACTS.PullPayment.abi);
-const subscriptionRegistryInterface = new ethers.Interface(CONTRACTS.SubscriptionRegistry.abi);
 
 let browserProvider = null;
 
@@ -164,12 +159,13 @@ const setupMetaMaskListeners = (onAccountChanged, onNetworkChanged) => {
 
 // functii pentru a interactiona cu contractul SubscriptionRegistry
 
-const createPlan = async (signer, amount, interval, lateFee) => {
+const createPlan = async (signer, amount, interval, timeToPay, lateFee) => {
     const contract = getContract("SubscriptionRegistry", signer);
 
     const intervalSec = interval * 24 * 3600;
+    const timeToPaySec = timeToPay * 24 * 3600;
 
-    const tx = await contract.createPlan(amount, intervalSec, lateFee);
+    const tx = await contract.createPlan(amount, intervalSec, timeToPaySec, lateFee);
     return tx.wait();
 };
 
@@ -177,6 +173,63 @@ const subscribeToPlan = async (signer, planId) => {
     const contract = getContract("SubscriptionRegistry", signer);
 
     const tx = await contract.subscribe(planId);
+    return tx.wait();
+};
+
+const cancelSubscription = async (signer, subId) => {
+    const contract = getContract("SubscriptionRegistry", signer);
+
+    const tx = await contract.cancelSub(subId);
+    return tx.wait();
+};
+
+// activare si dezactivare planuri
+export const deactivatePlan = async (signer, planId) => {
+    const contract = getContract("SubscriptionRegistry", signer);
+    const tx = await contract.deactivatePlan(planId);
+    return tx.wait();
+};
+
+export const activatePlan = async (signer, planId) => {
+    const contract = getContract("SubscriptionRegistry", signer);
+    const tx = await contract.activatePlan(planId);
+    return tx.wait();
+};
+
+// functii pentru InvoiceRegistry
+
+export const getInvoiceFullPrice = async (invoiceId, provider = getProvider()) => {
+    const contract = getContract("InvoiceRegistry", provider);
+    return await contract.fullPrice(invoiceId);
+};
+
+// plata facturilor 
+
+export const payInvoice = async (signer, invoiceId, amount) => {
+    const contract = getContract("InvoicePayment", signer);
+
+    const tx = await contract.payInvoice(invoiceId, {
+        value: amount
+    });
+
+    return tx.wait();
+};
+
+// obtinerea banilor din plata facturilor
+
+export const withdrawFunds = async (signer) => {
+    const contract = getContract("PullPayment", signer);
+
+    const tx = await contract.withdraw();
+    return tx.wait();
+};
+
+// anularea facturilor
+
+export const cancelInvoice = async (signer, invoiceId) => {
+    const contract = getContract("InvoiceRegistry", signer);
+
+    const tx = await contract.cancelInvoice(invoiceId);
     return tx.wait();
 };
 
@@ -199,6 +252,7 @@ export {
     setupMetaMaskListeners,
     createPlan,
     subscribeToPlan,
-    getReadOnlyProvider
+    getReadOnlyProvider,
+    cancelSubscription
 };
 

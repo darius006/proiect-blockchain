@@ -36,19 +36,15 @@ contract DeployAll is Script {
 
         // verificam daca am folosit --broadcast la rularea scriptului
         if (vm.isContext(VmSafe.ForgeContext.ScriptBroadcast)) {
-            _exportToFrontend(ir, pp, ip, sr, deployer);
+            _exportToFrontend(ir, pp, ip, sr);
         } else {
             console.log("Dry run: frontend files not updated (add --broadcast).");
         }
     }
 
-    function _exportToFrontend(
-        InvoiceRegistry ir,
-        PullPayment pp,
-        InvoicePayment ip,
-        SubscriptionRegistry sr,
-        address deployer
-    ) internal {
+    function _exportToFrontend(InvoiceRegistry ir, PullPayment pp, InvoicePayment ip, SubscriptionRegistry sr)
+        internal
+    {
         string memory obj = "deployment";
         vm.serializeAddress(obj, "InvoiceRegistry", address(ir));
         vm.serializeAddress(obj, "PullPayment", address(pp));

@@ -6,6 +6,7 @@ import Plans from "./pages/Plans";
 import ReceivedInvoices from "./pages/ReceivedInvoices";
 import Withdrawals from "./pages/Withdrawals";
 import AccountSubscriptions from "./pages/AccountSubscriptions";
+import Subscriptions from "./pages/Subscriptions";
 
 function App() {
     return (
@@ -15,6 +16,7 @@ function App() {
                 <Route path="/my-plans" element={<Plans />} />
                 <Route path="/received" element={<ReceivedInvoices />} />
                 <Route path="/withdrawals" element={<Withdrawals />} />
+                <Route path="/subscriptions" element={<Subscriptions />} />
                 <Route path="/account/:address" element={<AccountSubscriptions />} />
             </Route>
         </Routes>
